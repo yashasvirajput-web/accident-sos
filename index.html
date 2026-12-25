@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accident SOS Helper</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#131a2a;--mute:#5a6478;--red:#d7192d;--navy:#16233f;--line:#d9dfea;--amber:#ffbf1f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1220;--card:#182033;--ink:#eef2fa;--mute:#a3aec4;--line:#2b3650;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:0 14px 32px}
+header{background:var(--navy);color:#fff;margin:0 -14px;padding:22px 20px 100px;border-bottom:6px solid var(--amber)}
+h1{margin:0;font-size:1.6rem;line-height:1.2}
+header p{margin:6px 0 0;color:#c4cde0}
+.sos{display:flex;flex-direction:column;justify-content:center;align-items:center;width:168px;height:168px;margin:-84px auto 14px;border-radius:50%;background:var(--red);color:#fff;text-decoration:none;border:8px solid var(--card);box-shadow:0 0 0 10px #d7192d33,0 10px 24px #0004}
+.sos b{font-size:2.8rem;line-height:1}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+h2{margin:0 0 10px;font-size:1.15rem}
+label{color:var(--mute);font-size:.9rem}
+a.btn,button,input{display:block;width:100%;margin:8px 0 0;padding:14px;border-radius:12px;font:inherit;font-weight:600;text-align:center;text-decoration:none;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+input{text-align:left;font-weight:400}
+a.fill,button.fill{background:var(--navy);border-color:var(--navy);color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#status{margin:10px 0 0;color:var(--mute);font-size:.9rem}
+ol{list-style:none;padding:0;margin:0;counter-reset:s}
+li{counter-increment:s;display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--amber);color:#131a2a;font-weight:700;display:grid;place-items:center}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Accident SOS Helper</h1><p>Stay calm. Call first, then help.</p></header>
+<a class="sos" href="tel:112"><b>112</b><span>Tap to call</span></a>
+<a class="btn" href="tel:108">Call 108 (ambulance)</a>
+
+<section><h2>Send your location</h2>
+<label for="num">Emergency contact number</label>
+<input id="num" type="tel" placeholder="Mobile number">
+<button class="fill" id="loc">Get my location</button>
+<p id="status" role="status">Location not taken yet.</p>
+<div class="two"><a class="btn" id="sms" href="#">Prepare SMS</a>
+<a class="btn" id="wa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>
+<a class="btn" id="hosp" href="https://www.google.com/maps/search/hospital+near+me" target="_blank" rel="noopener">Find nearby hospitals</a>
+
+</section>
+<section><h2>Until help arrives</h2>
+<ol id="steps">
+<li>Check your own safety first: traffic, fire, fuel leaks.</li>
+<li>Call 112 and give the place, the number of injured people and their condition.</li>
+<li>Do not move the injured person unless there is danger, especially the neck and back.</li>
+<li>If they are unconscious, check whether they are breathing normally.</li>
+<li>If breathing is not normal, start CPR: push in the centre of the chest, 5 to 6 cm deep, 100 to 120 times a minute. Follow the phone operator.</li>
+<li>For heavy bleeding, press firmly and continuously with a clean cloth. Do not pull out anything stuck in a wound.</li>
+<li>Do not remove the helmet unless needed for breathing or CPR. If you must, keep the neck straight.</li>
+<li>Do not give food or water.</li>
+</ol>
+<button id="speak">Listen to the steps</button></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let link="";
+try{$("num").value=localStorage.getItem("num")||""}catch(e){}
+function update(){
+  const n=$("num").value.replace(/\D/g,"");
+  try{localStorage.setItem("num",n)}catch(e){}
+  const msg="There has been an accident, I need help. "+(link?"My location: "+link:"Location unavailable, please call me.");
+  $("sms").href="sms:"+n+"?&body="+encodeURIComponent(msg);
+  const w=n.length===10?"91"+n:n;
+  $("wa").href="https://wa.me/"+w+"?text="+encodeURIComponent(msg);
+}
+$("num").oninput=update;
+$("loc").onclick=()=>{
+  const st=$("status"),btn=$("loc");
+  if(!navigator.geolocation){st.textContent="This browser cannot get your location.";return}
+  btn.disabled=true;link="";update();
+  st.textContent="Finding your location, wait up to 20 seconds...";
+  let best=null,done=false,id,timer;
+  const finish=()=>{
+    if(done)return;done=true;
+    navigator.geolocation.clearWatch(id);clearTimeout(timer);btn.disabled=false;
+    if(!best){st.textContent="Could not get location. Turn on GPS, allow precise location and tap again.";return}
+    const {latitude:a,longitude:b,accuracy:c}=best;
+    link="https://maps.google.com/?q="+a+","+b;
+    $("hosp").href="https://www.google.com/maps/search/hospital/@"+a+","+b+",14z";
+    st.textContent=(c>100?"Warning: location is only approximate (within "+Math.round(c)+" m). Use a phone with GPS on, or tell the operator a landmark. ":"Location found (within about "+Math.round(c)+" m). ");
+    const v=document.createElement("a");v.href=link;v.target="_blank";v.rel="noopener";v.textContent="Check on map";st.append(v);
+    update();
+  };
+  id=navigator.geolocation.watchPosition(p=>{
+    if(!best||p.coords.accuracy<best.accuracy)best=p.coords;
+    if(best.accuracy<=30)finish();
+  },e=>{if(e.code===1)finish()},{enableHighAccuracy:true,maximumAge:0});
+  timer=setTimeout(finish,20000);
+};
+$("speak").onclick=()=>{
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance($("steps").innerText);
+  u.lang="en-IN";speechSynthesis.speak(u);
+};
+update();
+</script>
+</body>
+</html>
